@@ -6,7 +6,7 @@
  * @h: pointer to the head of the list
  *
  * Return: the number of nodes
- */  
+ */
 size_t print_list(const list_t *h)
 {
 	size_t count = 0;
@@ -19,4 +19,4 @@ size_t print_list(const list_t *h)
 			printf("[0] (nil)\n");
 	}
 	return (count);
-}  
+}
