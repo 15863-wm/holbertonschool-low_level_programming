@@ -1,15 +1,15 @@
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <fcntl.h>
 #include <unistd.h>
 
 #define BUF_SIZE 1024
 
 /**
- * close_fd - closes a file descriptor, exits with 100 on failure
- * @fd: the file descriptor to close
+ * close_fd - Closes a file descriptor, exits with 100 on failure
+ * @fd: The file descriptor to close
  */
-void close_fd(int fd)
+static void close_fd(int fd)
 {
 	if (close(fd) == -1)
 	{
@@ -19,16 +19,36 @@ void close_fd(int fd)
 }
 
 /**
- * main - copies the content of a file to another file
- * @argc: argument count
- * @argv: argument vector
+ * read_error - Prints a read error and exits with 98
+ * @name: Name of the file that could not be read
+ */
+static void read_error(const char *name)
+{
+	dprintf(STDERR_FILENO, "Error: Can't read from file %s\n", name);
+	exit(98);
+}
+
+/**
+ * write_error - Prints a write error and exits with 99
+ * @name: Name of the file that could not be written
+ */
+static void write_error(const char *name)
+{
+	dprintf(STDERR_FILENO, "Error: Can't write to %s\n", name);
+	exit(99);
+}
+
+/**
+ * main - Copies the content of a file to another file
+ * @argc: Number of arguments
+ * @argv: Array of arguments
  *
  * Return: 0 on success
  */
 int main(int argc, char *argv[])
 {
-	int fd_from, fd_to;
-	ssize_t r, w;
+	int from, to;
+	ssize_t r, w, done;
 	char buf[BUF_SIZE];
 
 	if (argc != 3)
@@ -36,44 +56,28 @@ int main(int argc, char *argv[])
 		dprintf(STDERR_FILENO, "Usage: cp file_from file_to\n");
 		exit(97);
 	}
-
-	fd_from = open(argv[1], O_RDONLY);
-	if (fd_from == -1)
-	{
-		dprintf(STDERR_FILENO, "Error: Can't read from file %s\n", argv[1]);
-		exit(98);
-	}
-
-	fd_to = open(argv[2], O_WRONLY | O_CREAT | O_TRUNC, 0664);
-	if (fd_to == -1)
-	{
-		dprintf(STDERR_FILENO, "Error: Can't write to %s\n", argv[2]);
-		close_fd(fd_from);
-		exit(99);
-	}
-
-	while ((r = read(fd_from, buf, BUF_SIZE)) > 0)
-	{
-		w = write(fd_to, buf, r);
-		if (w != r)
-		{
-			dprintf(STDERR_FILENO, "Error: Can't write to %s\n", argv[2]);
-			close_fd(fd_from);
-			close_fd(fd_to);
-			exit(99);
-		}
-	}
-
+	from = open(argv[1], O_RDONLY);
+	if (from == -1)
+		read_error(argv[1]);
+	r = read(from, buf, BUF_SIZE);
 	if (r == -1)
+		read_error(argv[1]);
+	to = open(argv[2], O_WRONLY | O_CREAT | O_TRUNC, 0664);
+	if (to == -1)
+		write_error(argv[2]);
+	while (r > 0)
 	{
-		dprintf(STDERR_FILENO, "Error: Can't read from file %s\n", argv[1]);
-		close_fd(fd_from);
-		close_fd(fd_to);
-		exit(98);
+		for (done = 0; done < r; done += w)
+		{
+			w = write(to, buf + done, r - done);
+			if (w == -1)
+				write_error(argv[2]);
+		}
+		r = read(from, buf, BUF_SIZE);
+		if (r == -1)
+			read_error(argv[1]);
 	}
-
-	close_fd(fd_from);
-	close_fd(fd_to);
-
+	close_fd(from);
+	close_fd(to);
 	return (0);
 }
